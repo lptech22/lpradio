@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin LP Radio</title>
+<style>
+  [hidden] { display: none !important; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f6f8; color: #1d2630; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  section { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-size: 13px; margin: 8px 0 4px; }
+  input[type=text], input[type=email], input[type=password] { width: 100%; box-sizing: border-box; padding: 9px; border: 1px solid #c9d1d9; border-radius: 6px; font-size: 15px; }
+  button { padding: 9px 14px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; font-size: 15px; margin-top: 10px; cursor: pointer; }
+  button.ghost { background: #e6ebf1; color: #1d2630; }
+  .pesan { font-size: 14px; margin-top: 8px; min-height: 18px; }
+  .salah { color: #b42318; }
+  .benar { color: #067647; }
+  .kecil { font-size: 12px; color: #5b6673; }
+  .baris { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px; border-bottom: 1px solid #e6ebf1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Admin LP Radio</h1>
+
+  <section id="login" hidden>
+    <h2>Masuk</h2>
+    <form id="formLogin">
+      <label for="loginEmail">Email</label>
+      <input type="email" id="loginEmail" autocomplete="username" required>
+      <label for="loginPassword">Password</label>
+      <input type="password" id="loginPassword" autocomplete="current-password" required>
+      <button type="submit">Masuk</button>
+    </form>
+    <div id="pesanLogin" class="pesan"></div>
+  </section>
+
+  <div id="panel" hidden>
+    <section>
+      <div class="baris">
+        <h2>Tambah saluran manual</h2>
+        <button type="button" class="ghost" id="btnKeluar">Keluar</button>
+      </div>
+      <form id="formTambah">
+        <label for="tNama">Nama</label>
+        <input type="text" id="tNama" maxlength="100" required>
+        <label for="tKota">Kota</label>
+        <input type="text" id="tKota">
+        <label for="tFrekuensi">Frekuensi (87,5 sampai 108, boleh kosong)</label>
+        <input type="text" id="tFrekuensi" inputmode="decimal">
+        <label for="tUrl">URL stream (harus https://, boleh kosong)</label>
+        <input type="text" id="tUrl">
+        <label><input type="checkbox" id="tAktif" checked> Aktif</label>
+        <button type="submit">Tambah</button>
+      </form>
+      <div id="pesanTambah" class="pesan"></div>
+    </section>
+
+    <section>
+      <h2>Import CSV</h2>
+      <p class="kecil">Kolom: nama,kota,frekuensi,url,aktif. Baris pertama boleh berisi judul kolom. Nama yang sudah ada akan dilewati. Nama tidak boleh mengandung koma. Template berisi satu baris contoh, hapus atau ubah sebelum import.</p>
+      <button type="button" class="ghost" id="btnTemplate">Unduh template CSV</button>
+      <label for="fileCsv">Pilih file CSV</label>
+      <input type="file" id="fileCsv" accept=".csv,text/csv">
+      <button type="button" id="btnImport">Import</button>
+      <div id="pesanImport" class="pesan"></div>
+    </section>
+
+    <section>
+      <h2>Daftar saluran</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Nama</th><th>Kota</th><th>MHz</th><th>URL</th><th>Aktif</th></tr></thead>
+          <tbody id="tabelBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var TEMPLATE = '\uFEFFnama,kota,frekuensi,url,aktif\nContoh FM,Bojonegoro,99.5,https://contoh.example/stream.mp3,1\n';
+
+  function pesan(id, teks, salah) {
+    var el = $(id);
+    el.textContent = teks;
+    el.className = 'pesan ' + (salah ? 'salah' : 'benar');
+  }
+
+  function api(path, method, body) {
+    return fetch('/api/' + path, {
+      method: method || 'GET',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { status: res.status, ok: res.ok, data: data };
+      });
+    });
+  }
+
+  function tampilkanLogin() { $('login').hidden = false; $('panel').hidden = true; }
+  function tampilkanPanel() { $('login').hidden = true; $('panel').hidden = false; }
+
+  function muatDaftar() {
+    return api('admin/stasiun').then(function (r) {
+      if (r.status === 401) { tampilkanLogin(); return; }
+      tampilkanPanel();
+      var tbody = $('tabelBody');
+      tbody.textContent = '';
+      (r.data.stasiun || []).forEach(function (s) {
+        var tr = document.createElement('tr');
+        var isi = [
+          s.nama,
+          s.kota,
+          s.frekuensi == null ? '' : s.frekuensi,
+          s.url ? 'ada' : 'kosong',
+          s.aktif ? 'ya' : 'tidak'
+        ];
+        isi.forEach(function (teks) {
+          var td = document.createElement('td');
+          td.textContent = teks;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    });
+  }
+
+  $('formLogin').addEventListener('submit', function (e) {
+    e.preventDefault();
+    api('admin/login', 'POST', { email: $('loginEmail').value, password: $('loginPassword').value })
+      .then(function (r) {
+        if (!r.ok) { pesan('pesanLogin', r.data.error || 'Gagal masuk', true); return; }
+        $('loginPassword').value = '';
+        pesan('pesanLogin', '', false);
+        return muatDaftar();
+      })
+      .catch(function () { pesan('pesanLogin', 'Tidak bisa terhubung ke server', true); });
+  });
+
+  $('btnKeluar').addEventListener('click', function () {
+    api('admin/logout', 'POST').then(function () { tampilkanLogin(); });
+  });
+
+  $('formTambah').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var body = {
+      nama: $('tNama').value,
+      kota: $('tKota').value,
+      frekuensi: $('tFrekuensi').value,
+      url: $('tUrl').value,
+      aktif: $('tAktif').checked ? 1 : 0
+    };
+    api('admin/stasiun', 'POST', body)
+      .then(function (r) {
+        if (!r.ok) { pesan('pesanTambah', r.data.error || 'Gagal menambah', true); return; }
+        pesan('pesanTambah', 'Saluran ditambahkan.', false);
+        $('formTambah').reset();
+        return muatDaftar();
+      })
+      .catch(function () { pesan('pesanTambah', 'Tidak bisa terhubung ke server', true); });
+  });
+
+  $('btnTemplate').addEventListener('click', function () {
+    var blob = new Blob([TEMPLATE], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'template-saluran.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  function parseCsv(teks) {
+    var baris = teks.replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (b) { return b.trim() !== ''; });
+    if (!baris.length) return [];
+    var kolom = ['nama', 'kota', 'frekuensi', 'url', 'aktif'];
+    var mulai = 0;
+    var head = baris[0].split(',').map(function (x) { return x.trim().toLowerCase(); });
+    if (head[0] === 'nama') { kolom = head; mulai = 1; }
+    return baris.slice(mulai).map(function (b) {
+      var isi = b.split(',');
+      var obj = {};
+      kolom.forEach(function (k, i) { obj[k] = (isi[i] || '').trim(); });
+      return obj;
+    });
+  }
+
+  $('btnImport').addEventListener('click', function () {
+    var file = $('fileCsv').files[0];
+    if (!file) { pesan('pesanImport', 'Pilih file CSV dulu.', true); return; }
+    file.text().then(function (teks) {
+      var rows = parseCsv(teks);
+      if (!rows.length) { pesan('pesanImport', 'File kosong.', true); return; }
+      if (rows.length > 500) { pesan('pesanImport', 'Maksimal 500 baris per import.', true); return; }
+      return api('admin/import', 'POST', { rows: rows }).then(function (r) {
+        if (!r.ok) { pesan('pesanImport', r.data.error || 'Import gagal', true); return; }
+        var hasil = 'Ditambah ' + r.data.ditambah + ', dilewati (sudah ada) ' + r.data.dilewati + ', gagal ' + r.data.gagal.length + '.';
+        if (r.data.gagal.length) {
+          hasil += ' Baris data gagal: ' + r.data.gagal.slice(0, 5).map(function (g) {
+            return g.baris + ' (' + g.error + ')';
+          }).join('; ');
+        }
+        pesan('pesanImport', hasil, r.data.gagal.length > 0);
+        $('fileCsv').value = '';
+        return muatDaftar();
+      });
+    }).catch(function () { pesan('pesanImport', 'Tidak bisa membaca atau mengirim file', true); });
+  });
+
+  muatDaftar().catch(function () {
+    pesan('pesanLogin', 'Tidak bisa terhubung ke server', true);
+    tampilkanLogin();
+  });
+})();
+</script>
+</body>
+</html>
