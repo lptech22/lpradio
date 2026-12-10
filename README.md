@@ -1,6 +1,6 @@
-# LP Radio v1.1.0
+# LP Radio v1.2.0
 
-Radio FM Internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai aplikasi di HP.
+Radio FM internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai aplikasi di HP.
 
 ## Fitur
 
@@ -10,19 +10,22 @@ Radio FM Internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai apli
 - Timer tidur 1 sampai 720 menit, volume turun pelan 30 detik sebelum mati.
 - Notifikasi media Chrome dengan tombol previous, play/pause, next, dan stop.
 - PWA: kartu pasang aplikasi, halaman tetap terbuka saat offline (stream tetap butuh internet).
+- Panel admin di `/admin`: tambah saluran manual, import CSV, dan unduh template CSV.
 
 ## Struktur
 
 ```
 index.html          halaman radio
+admin.html          panel admin (login dulu)
 style.css           tampilan
 sw.js               service worker (cache halaman)
 manifest.webmanifest  data aplikasi PWA
 img/                favicon dan ikon
-functions/api/[[path]].js  API Cloudflare (baca saluran dari D1)
+functions/api/[[path]].js  API Cloudflare (baca saluran dari D1, login admin, tulis saluran)
 schema.sql          pembuat tabel dan data awal D1
 README.md
 CHANGELOG.md
+PROJECT.md
 ```
 
 ## Deploy (Cloudflare Pages)
@@ -39,14 +42,25 @@ Setelah update, pasang ulang aplikasi di HP agar service worker baru aktif.
 Stasiun manual disimpan di D1 dan dibaca lewat `GET /api/stasiun`. Pengaturan pertama kali:
 
 1. Cloudflare, Storage & Databases, D1, buat database (misalnya `lpradio-db`).
-2. Buka Console database itu. `schema.sql` berisi 3 perintah (satu per baris). Tempel dan jalankan satu per satu, jangan sekaligus.
-   Setelah itu cek dengan `SELECT COUNT(*) AS total FROM stasiun;` (hasil harus 9).
+2. Buka Console database itu. Tempel isi `schema.sql` dan jalankan. Setelah itu cek dengan `SELECT COUNT(*) AS total FROM stasiun;` (hasil harus 9 pada data awal).
 3. Proyek Pages, Settings, Bindings, tambah D1 dengan nama variabel `DB`, pilih database tadi.
 4. Deploy ulang proyek Pages.
 
 Cek: buka `/api/stasiun`, harus muncul daftar saluran dalam format JSON.
 
-Aturan data: `url` harus berawalan `https://`. Selama `url` kosong, stasiun tampil di daftar tapi belum bisa diputar. Nama stasiun tidak boleh kembar (huruf besar/kecil diabaikan). Panel admin untuk mengubah data menyusul di v1.2.0.
+Aturan data: `url` harus berawalan `https://`. Selama `url` kosong, stasiun tampil di daftar tapi belum bisa diputar. Nama stasiun tidak boleh kembar (huruf besar/kecil diabaikan).
+
+## Panel admin
+
+1. Di Pages, Settings, Variables and Secrets, tambahkan dua **Secret**:
+   - `ADMIN_EMAIL`: alamat email admin
+   - `ADMIN_PASSWORD`: password admin
+2. Deploy ulang proyek Pages.
+3. Buka `/admin` dan masuk dengan email dan password tadi.
+
+Password hanya disimpan di Secret Pages, jangan pernah ditulis di repo atau di chat.
+
+Import CSV memakai kolom `nama,kota,frekuensi,url,aktif`. Unduh template dari halaman admin. Nama yang sudah ada akan dilewati, dan maksimal 500 baris per import.
 
 ## Popup donasi
 
@@ -58,3 +72,4 @@ Aturan data: `url` harus berawalan `https://`. Selama `url` kosong, stasiun tamp
 - Stream `http://` tidak bisa diputar dari halaman https (diblokir browser).
 - Bunyi notifikasi berasal dari Chrome dan mengikuti pengaturan Chrome di HP.
 - Data stasiun berasal dari radio-browser.info dan database D1.
+- Saluran belum bisa dihapus atau dinonaktifkan dari panel admin. Itu rencana berikutnya.
