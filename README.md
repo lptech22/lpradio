@@ -1,1 +1,53 @@
-# lpradio-
+# LP Radio v1.0.0
+
+Radio FM Internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai aplikasi di HP.
+
+## Fitur
+
+- Dial FM 87,5 sampai 108 MHz. Frekuensi dibaca dari nama stasiun, misalnya "Prambors FM 102.2".
+- Stasiun tanpa frekuensi tetap tampil di daftar dan bisa diputar dengan mengetuknya.
+- Filter: Semua, Favorit, Populer, Ada MHz, Tanpa MHz, Manual, dan genre. Kolom cari bisa dipakai bersama filter.
+- Timer tidur 1 sampai 720 menit, volume turun pelan 30 detik sebelum mati.
+- Notifikasi media Chrome dengan tombol previous, play/pause, next, dan stop.
+- PWA: kartu pasang aplikasi, halaman tetap terbuka saat offline (stream tetap butuh internet).
+
+## Struktur
+
+```
+index.html          halaman radio
+style.css           tampilan
+sw.js               service worker (cache halaman)
+manifest.webmanifest  data aplikasi PWA
+img/                favicon dan ikon
+daftar-saluran.json stasiun manual (sementara, diganti database di v1.1.0)
+README.md
+CHANGELOG.md
+```
+
+## Deploy (Cloudflare Pages)
+
+1. Dorong isi folder ini ke repo `lptech22/lpradio` di GitHub.
+2. Cloudflare, Workers & Pages, Create, Pages, Connect to Git, pilih `lpradio`.
+3. Framework preset: None. Build command: kosongkan. Build output directory: `/` (atau kosongkan).
+4. Deploy. Alamat awal: `lpradio.pages.dev` (atau sesuai nama proyek).
+
+Setelah update, pasang ulang aplikasi di HP agar service worker baru aktif.
+
+## Stasiun manual (sementara)
+
+Edit `daftar-saluran.json`. Setiap stasiun berisi `nama`, `kota`, `frekuensi`, dan `url`.
+
+- `url` harus link audio langsung berawalan `https://`.
+- Selama `url` kosong, stasiun tampil di daftar tapi belum bisa diputar.
+- Tidak boleh ada koma setelah stasiun terakhir.
+
+## Popup donasi
+
+- Matikan untuk satu perangkat: buka sekali `/?nodonasi`. Aktifkan lagi dengan `/?nodonasi=0`.
+- Matikan untuk semua pengguna: ubah `var SHOW_DONASI=true;` menjadi `false` di `index.html`.
+
+## Batasan
+
+- Stream `http://` tidak bisa diputar dari halaman https (diblokir browser).
+- Bunyi notifikasi berasal dari Chrome dan mengikuti pengaturan Chrome di HP.
+- Data stasiun berasal dari radio-browser.info dan `daftar-saluran.json`.

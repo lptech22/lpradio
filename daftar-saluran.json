@@ -1,0 +1,58 @@
+{
+  "stasiun": [
+    {
+      "nama": "RRI Pro 1 Tuban",
+      "kota": "Tuban",
+      "frekuensi": 87.9,
+      "url": "https://stream-node1.rri.co.id/streaming/41/9141/rritubanpro1.mp3"
+    },
+    {
+      "nama": "CBS FM Tuban",
+      "kota": "Tuban",
+      "frekuensi": 90.8,
+      "url": ""
+    },
+    {
+      "nama": "Pradya Suara FM",
+      "kota": "Tuban",
+      "frekuensi": 94.6,
+      "url": ""
+    },
+    {
+      "nama": "SI FM",
+      "kota": "Tuban",
+      "frekuensi": 101.3,
+      "url": ""
+    },
+    {
+      "nama": "Radio Istana",
+      "kota": "Bojonegoro",
+      "frekuensi": 95.0,
+      "url": "https://ssg.streamingmurah.com:8150/;"
+    },
+    {
+      "nama": "Nuansa FM Bojonegoro",
+      "kota": "Bojonegoro",
+      "frekuensi": 104.3,
+      "url": ""
+    },
+    {
+      "nama": "Kotafm Bojonegoro",
+      "kota": "Bojonegoro",
+      "frekuensi": 89.1,
+      "url": "https://svara-stream.radioddns.net/bojonegoro_kotafm_"
+    },
+    {
+      "nama": "Radio Bass FM",
+      "kota": "Bojonegoro",
+      "frekuensi": 96.6,
+      "url": "https://svara-stream.radioddns.net/bojonegoro_bassfm_"
+    },
+    {
+      "nama": "Radio Madani FM",
+      "kota": "Bojonegoro",
+      "frekuensi": 102.5,
+      "url": "https://stream.zeno.fm/fywqozgacksuv"
+    }
+  ]
+}

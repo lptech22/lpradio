@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b110a">
+<link rel="icon" href="/img/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/icon-512.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LP Radio">
+<title>Radio FM Internet</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>Radio FM Internet<small>Stasiun Indonesia</small></h1>
+
+  <div class="radio" id="radio">
+    <div class="panel">
+      <div class="row">
+        <div class="led" id="led">98.0<small>MHz</small></div>
+        <div class="rside"><div class="lamp" id="lamp"><i></i><span id="lampTxt">Off</span></div><div class="sig" id="sig" aria-live="off"><i></i><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="name mq" id="name"><span class="mq-in" id="nameIn">&nbsp;</span></div>
+      <div class="status" id="status">Memuat stasiun…</div>
+    </div>
+
+    <div class="dial" id="dial" tabindex="0" role="slider" aria-label="Tuner frekuensi FM" aria-valuemin="87.5" aria-valuemax="108">
+      <div class="glow"></div>
+      <div class="track" id="track"></div>
+      <div class="fade"></div>
+      <div class="needle"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="prev" aria-label="Stasiun sebelumnya">◀</button>
+      <button class="btn power" id="power" aria-label="Nyalakan atau matikan">▶</button>
+      <button class="btn" id="next" aria-label="Stasiun berikutnya">▶</button>
+    </div>
+
+    <div class="timer" id="timer">
+      <button class="timer-head" id="timerToggle" aria-haspopup="dialog">
+        <span>⏲ Timer tidur</span><span class="ti" id="timerInfo">Off</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <input id="search" type="search" placeholder="Cari stasiun…" autocomplete="off">
+    <div class="fwrap" id="fwrap">
+      <button class="tab active" id="filterBtn" aria-haspopup="listbox">Filter</button>
+      <div class="fdrop" id="fdrop" role="listbox" hidden></div>
+    </div>
+  </div>
+  <div class="fstat" id="fstat"></div>
+  <ul class="list" id="list"></ul>
+
+  <footer>by lptech v1.0.0 <a id="donateLink" class="donate-link" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a></footer>
+</div>
+
+<div class="modal" id="dModal" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="sheet dsheet">
+    <h2 id="dTitle">Dukung LP Radio</h2>
+    <p>Aplikasi ini gratis. Kalau bermanfaat, dukungan Anda membantu pengembangannya.</p>
+    <div class="dbtns">
+      <button id="dNanti" class="dbtn" type="button">Nanti</button>
+      <a id="dDonasi" class="dbtn primary" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="tModal" hidden role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="tTitle">⏲ Timer tidur</h2><button class="x" id="tClose" aria-label="Tutup">✕</button></div>
+    <div class="tstat" id="tStat"></div>
+    <div class="seg">
+      <button class="segb active" id="mDur">Durasi</button>
+      <button class="segb" id="mClock">Jam tertentu</button>
+    </div>
+    <div class="tpane" id="pDur">
+      <div class="drow">
+        <input type="range" id="durSlider" min="1" max="120" step="1" value="45" aria-label="Durasi dalam menit">
+      </div>
+      <label class="tfield">Isi manual <input type="number" id="durFree" min="1" max="720" step="1" inputmode="numeric" value="45"> menit</label>
+    </div>
+    <div class="tpane" id="pClock" hidden>
+      <label class="tfield">Mati pukul <input type="time" id="clockIn" value="22:30"></label>
+    </div>
+    <div class="trow">
+      <button class="tact" id="tStart">Mulai</button>
+      <button class="tact ghost" id="tCancel">Batalkan timer</button>
+    </div>
+    <div class="tmsg" id="tMsg"></div>
+  </div>
+</div>
+
+<div class="fback" id="fback" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="ipwa" id="ipwa" hidden>
+  <div class="ipwa-t"><b>Install LP Radio</b><span>Buka langsung dari layar utama</span></div>
+  <div class="ipwa-b"><button id="ipwaNo">Nanti</button><button id="ipwaYes">Install</button></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var MIN=87.5, MAX=108.0, PPM=64;
+var MIRRORS=['https://de1.api.radio-browser.info','https://de2.api.radio-browser.info','https://fi1.api.radio-browser.info','https://at1.api.radio-browser.info','https://nl1.api.radio-browser.info'];
+
+var $=function(id){return document.getElementById(id)};
+var radioEl=$('radio'),dial=$('dial'),track=$('track'),led=$('led'),nameEl=$('nameIn'),statusEl=$('status'),
+    lamp=$('lamp'),lampTxt=$('lampTxt'),powerBtn=$('power'),listEl=$('list'),search=$('search');
+
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+var stations=[], apiBase=MIRRORS[0], loaded=false, loadFailed=false;
+var freq=lsGet('rfm_freq',98.0), on=false, lockedIdx=-1, current=-1, state='idle', tol=0.15;
+var favs=new Set(lsGet('rfm_favs',[])), tab='all', vol=1;
+var winW=dial.clientWidth||320, tuneT=null, connT=null, animId=0;
+var fadeMul=1, buffering=false, direct=-1;
+var lastPb='', lastMetaId='';
+var DAFTAR_URL='/daftar-saluran.json'; /* daftar stasiun manual */
+var SHOW_DONASI=true; /* false = popup donasi tidak pernah muncul */ /* pengali volume saat fade timer */
+var scanning=false, scanId=0; /* mode cari stasiun otomatis */
+
+var audio=new Audio(); audio.preload='none'; audio.volume=vol;
+
+/* ---------- Suara statis ---------- */
+var ctx=null, noiseGain=null;
+function initAudio(){
+  if(ctx){ if(ctx.state==='suspended') ctx.resume(); return; }
+  try{
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    var len=ctx.sampleRate*2, buf=ctx.createBuffer(1,len,ctx.sampleRate), d=buf.getChannelData(0);
+    for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+    var src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+    var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=4000;
+    noiseGain=ctx.createGain(); noiseGain.gain.value=0;
+    src.connect(lp); lp.connect(noiseGain); noiseGain.connect(ctx.destination); src.start();
+  }catch(e){ctx=null;noiseGain=null}
+}
+function updateNoise(){
+  if(!noiseGain) return;
+  var want=on&&state!=='paused'&&direct<0&&(isScanning()||lockedIdx<0||state==='connecting');
+  noiseGain.gain.setTargetAtTime(want?0.12*vol*fadeMul:0,ctx.currentTime,0.06);
+}
+
+/* ---------- Dial ---------- */
+function buildDial(){
+  var W=(MAX-MIN)*PPM, H=104, s='<svg width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">';
+  for(var f=88;f<=108.001;f+=0.5){
+    var x=(f-MIN)*PPM, big=Math.abs(f%2)<0.001, mid=Math.abs(f%1)<0.001;
+    var h=big?30:(mid?20:11);
+    s+='<line x1="'+x+'" y1="8" x2="'+x+'" y2="'+(8+h)+'" stroke="rgba(255,200,120,'+(big?.95:.6)+')" stroke-width="'+(big?2:1)+'"/>';
+    if(big) s+='<text x="'+x+'" y="56" fill="#ffc47a" font-size="15" font-family="Georgia,serif" text-anchor="middle">'+f+'</text>';
+  }
+  s+='<line x1="0" y1="'+(H-34)+'" x2="'+W+'" y2="'+(H-34)+'" stroke="rgba(255,200,120,.25)"/>';
+  for(var i=0;i<stations.length;i++){
+    if(!stations[i].f) continue;
+    var sx=(stations[i].f-MIN)*PPM;
+    s+='<circle class="dot" data-i="'+i+'" cx="'+sx+'" cy="'+(H-20)+'" r="4" fill="#ffb347" opacity=".75"/>';
+  }
+  s+='<text x="6" y="'+(H-4)+'" fill="#8f7a55" font-size="10" font-family="sans-serif">FM</text>';
+  s+='<text x="'+(W-6)+'" y="'+(H-4)+'" fill="#8f7a55" font-size="10" font-family="sans-serif" text-anchor="end">MHz</text>';
+  s+='</svg>';
+  track.style.width=W+'px'; track.innerHTML=s;
+}
+function clamp(f){return Math.max(MIN+0.5,Math.min(MAX-0.5,f))}
+function setFreq(f){
+  freq=clamp(f);
+  track.style.transform='translateX('+(winW/2-(freq-MIN)*PPM)+'px)';
+  led.firstChild.nodeValue=direct>=0?'-':freq.toFixed(1);
+  dial.setAttribute('aria-valuenow',freq.toFixed(1));
+  var best=-1,bd=1e9;
+  for(var i=0;i<stations.length;i++){if(!stations[i].f) continue;var d=Math.abs(stations[i].f-freq);if(d<bd){bd=d;best=i}}
+  var idx=(best>=0&&bd<=tol)?best:-1;
+  if(idx!==lockedIdx){lockedIdx=idx;updateUI();schedule()}
+  updateSignal();
+}
+function schedule(){
+  clearTimeout(tuneT);
+  tuneT=setTimeout(function(){
+    if(!on||isScanning()) return;
+    if(lockedIdx>=0) play(lockedIdx); else if(direct<0) softStop();
+  },250);
+}
+function animateTo(target,ms,done){
+  var id=++animId, from=freq, t0=performance.now();
+  (function step(t){
+    if(id!==animId) return;
+    var p=Math.min(1,(t-t0)/ms),
+        e=done?(p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2):1-Math.pow(1-p,3);
+    setFreq(from+(target-from)*e);
+    if(p<1) requestAnimationFrame(step); else {lsSet('rfm_freq',freq); if(done) done();}
+  })(t0);
+}
+function isScanning(){return scanning&&scanId===animId}
+function seek(i){
+  if(i<0) return;
+  leaveDirect();
+  if(!on){on=true;initAudio()}
+  var dist=Math.abs(stations[i].f-freq), ms=Math.max(700,Math.min(3200,dist*300));
+  clearTimeout(tuneT); softStop();
+  scanning=true; scanId=animId+1;
+  animateTo(stations[i].f,ms,function(){scanning=false;updateUI();schedule()});
+  updateUI();
+}
+
+/* drag */
+var dragging=false,sx=0,sf=0;
+dial.addEventListener('pointerdown',function(e){
+  leaveDirect();
+  dragging=true;sx=e.clientX;sf=freq;animId++;
+  try{dial.setPointerCapture(e.pointerId)}catch(_){}
+  if(on) initAudio();
+});
+dial.addEventListener('pointermove',function(e){
+  if(!dragging) return;
+  setFreq(sf-(e.clientX-sx)/PPM);
+});
+function endDrag(){ if(dragging){dragging=false;lsSet('rfm_freq',freq);schedule()} }
+dial.addEventListener('pointerup',endDrag);
+dial.addEventListener('pointercancel',endDrag);
+dial.addEventListener('wheel',function(e){
+  leaveDirect();
+  e.preventDefault();animId++;
+  var d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  setFreq(freq+d*0.01);lsSet('rfm_freq',freq);
+},{passive:false});
+dial.addEventListener('keydown',function(e){
+  var step=e.shiftKey?0.5:0.1;
+  leaveDirect();
+  if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();animId++;setFreq(freq+step);lsSet('rfm_freq',freq)}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();animId++;setFreq(freq-step);lsSet('rfm_freq',freq)}
+});
+window.addEventListener('resize',function(){winW=dial.clientWidth||winW;setFreq(freq)});
+
+/* ---------- Pemutar ---------- */
+var artCache={};
+function makeArt(s){
+  if(artCache[s.id]!==undefined) return artCache[s.id];
+  try{
+    var c=document.createElement('canvas');c.width=c.height=512;
+    var g=c.getContext('2d');
+    var bg=g.createLinearGradient(0,0,0,512);bg.addColorStop(0,'#4a2e1b');bg.addColorStop(1,'#2c1a0f');
+    g.fillStyle=bg;g.fillRect(0,0,512,512);
+    g.strokeStyle='#c9a24a';g.lineWidth=14;g.strokeRect(28,28,456,456);
+    g.lineWidth=3;g.strokeStyle='rgba(201,162,74,.5)';g.strokeRect(56,56,400,400);
+    g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle='#c9a24a';g.font='bold 30px Georgia, serif';
+    g.fillText('RADIO FM INTERNET',256,116);
+    g.fillStyle='#ffb347';g.shadowColor='rgba(255,170,60,.6)';g.shadowBlur=24;
+    g.font='bold 150px "Courier New", monospace';
+    g.fillText(s.f?s.f.toFixed(1):'LIVE',256,266);
+    g.shadowBlur=0;
+    g.fillStyle='#f3e3c3';g.font='600 40px system-ui, sans-serif';
+    var nm=s.name;
+    while(nm.length>3&&g.measureText(nm).width>380) nm=nm.slice(0,-1);
+    if(nm!==s.name) nm=nm.replace(/\s+$/,'')+'\u2026';
+    g.fillText(nm,256,380);
+    artCache[s.id]=[{src:c.toDataURL('image/png'),sizes:'512x512',type:'image/png'}];
+  }catch(_){artCache[s.id]=null}
+  return artCache[s.id];
+}
+function play(i){
+  var s=stations[i]; if(!s) return;
+  if(current===i&&audio.getAttribute('src')===s.url&&(state==='playing'||state==='connecting')) return;
+  if(!s.url){ clearTimeout(connT); audio.pause(); audio.removeAttribute('src'); current=i; state='error'; updateUI(); return; }
+  current=i; state='connecting'; updateUI();
+  audio.src=s.url;
+  clearTimeout(connT);
+  connT=setTimeout(function(){ if(state==='connecting') fail() },15000);
+  var p=audio.play();
+  if(p&&p.catch) p.catch(function(err){ if(err&&err.name!=='AbortError') fail() });
+  if(!s.manual) try{fetch(apiBase+'/json/url/'+encodeURIComponent(s.id)).catch(function(){})}catch(_){}
+  if('mediaSession' in navigator&&lastMetaId!==s.id){
+    lastMetaId=s.id;
+    try{navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:'Radio FM Internet · '+(s.f?s.f.toFixed(1)+' MHz':'Streaming'),album:'Stasiun Indonesia',artwork:makeArt(s)||[]})}catch(_){}
+  }
+}
+function softStop(){
+  clearTimeout(connT);
+  audio.pause();
+  current=-1; state='idle'; updateUI();
+}
+function stopStream(){
+  clearTimeout(connT);
+  audio.pause(); audio.removeAttribute('src'); try{audio.load()}catch(_){}
+  current=-1; state='idle'; updateUI();
+}
+function fail(){
+  clearTimeout(connT);
+  audio.pause();
+  state='error'; updateUI();
+}
+audio.addEventListener('playing',function(){clearTimeout(connT);buffering=false;state='playing';updateUI()});
+audio.addEventListener('waiting',function(){if(audio.getAttribute('src')){buffering=true;state='connecting';updateUI()}});
+audio.addEventListener('error',function(){if(audio.getAttribute('src')) fail()});
+
+function setPower(v){
+  on=v;
+  if(on){
+    initAudio();
+    if(lockedIdx>=0) play(lockedIdx); else if(direct>=0) play(direct);
+  } else {
+    clearTimeout(tuneT); direct=-1; stopStream();
+    cancelTimer();
+  }
+  updateUI();
+}
+powerBtn.addEventListener('click',function(){
+  if(!loaded&&!loadFailed) return;
+  if(on&&state==='paused'){ mediaPlay(); return; }
+  setPower(!on);
+});
+
+/* urutan tampilan sesuai filter (dipakai daftar dan next/prev) */
+function displayOrder(){
+  var order=[];
+  if(filter.type==='all'){
+    var pos={};
+    stations.forEach(function(x,k){pos[x.id]=k});
+    favs.forEach(function(id){ if(pos[id]!==undefined) order.push(pos[id]) });
+    stations.forEach(function(x,k){ if(!favs.has(x.id)) order.push(k) });
+  } else {
+    stations.forEach(function(x,k){order.push(k)});
+  }
+  return order.filter(function(i){return matchFilter(stations[i])});
+}
+function playAt(i){
+  var st=stations[i];
+  if(st.f){ direct=-1; seek(i); }
+  else { selectStation(i); }
+}
+function step(dir){
+  if(!stations.length) return;
+  var list=displayOrder().filter(function(i){return stations[i].url});
+  if(!list.length) return;
+  var cur=lockedIdx>=0?lockedIdx:direct;
+  var pos=list.indexOf(cur), next;
+  if(pos<0) next=dir>0?list[0]:list[list.length-1];
+  else next=list[(pos+dir+list.length)%list.length];
+  playAt(next);
+}
+$('next').addEventListener('click',function(){step(1)});
+$('prev').addEventListener('click',function(){step(-1)});
+
+function selectStation(i){
+  if(i<0) return;
+  var st=stations[i];
+  if(!on){on=true;initAudio()}
+  if(st.f){ direct=-1; animateTo(st.f,450); }
+  else { direct=i; lockedIdx=-1; clearTimeout(tuneT); play(i); }
+  updateUI();
+}
+if('mediaSession' in navigator){
+  try{
+    navigator.mediaSession.setActionHandler('play',mediaPlay);
+    navigator.mediaSession.setActionHandler('pause',mediaPause);
+    navigator.mediaSession.setActionHandler('nexttrack',function(){step(1)});
+    navigator.mediaSession.setActionHandler('previoustrack',function(){step(-1)});
+    navigator.mediaSession.setActionHandler('stop',function(){setPower(false)});
+  }catch(_){}
+}
+
+/* ---------- Running text: bergerak ke kiri terus-menerus ---------- */
+function mqReset(inner){
+  var a=inner.querySelector('.mq-a');
+  if(a) inner.textContent=a.textContent;
+  inner.parentElement.classList.remove('run');
+  inner.style.removeProperty('--shift');
+}
+function marquee(inner){
+  if(!inner) return;
+  mqReset(inner);
+  var wrap=inner.parentElement, txt=inner.textContent;
+  var t1=document.createElement('span'); t1.className='mq-a'; t1.textContent=txt;
+  var g=document.createElement('span'); g.className='mq-gap';
+  var t2=document.createElement('span'); t2.textContent=txt;
+  inner.textContent='';
+  inner.appendChild(t1); inner.appendChild(g); inner.appendChild(t2);
+  if(t1.offsetWidth>wrap.clientWidth+4){
+    var shift=t1.offsetWidth+g.offsetWidth;
+    inner.style.setProperty('--shift',shift+'px');
+    inner.style.setProperty('--mq-dur',Math.max(5,shift/30)+'s');
+    wrap.classList.add('run');
+  } else {
+    mqReset(inner);
+  }
+}
+function marqueeActive(){
+  var all=listEl.querySelectorAll('.item .mq-in');
+  for(var i=0;i<all.length;i++) mqReset(all[i]);
+  var el=listEl.querySelector('.item.active .mq-in');
+  if(el) marquee(el);
+}
+window.addEventListener('resize',function(){ marquee(nameEl); marqueeActive(); });
+
+/* ---------- Jeda & lanjut (tanpa mematikan notifikasi) ---------- */
+function mediaPause(){
+  if(!on) return;
+  clearTimeout(connT);
+  audio.pause();
+  state='paused';
+  updateUI();
+}
+function mediaPlay(){
+  if(!on){ setPower(true); return; }
+  var idx=lockedIdx>=0?lockedIdx:direct;
+  if(idx>=0) play(idx); else setPower(true);
+}
+
+/* ---------- UI ---------- */
+function updateUI(){
+  radioEl.classList.toggle('on',on);
+  if(!loaded&&!loadFailed){ if(!powerBtn.querySelector('.spin')) powerBtn.innerHTML='<span class="spin"></span>'; }
+  else { powerBtn.textContent=(on&&state!=='paused')?'■':'▶'; }
+  var s=lockedIdx>=0?stations[lockedIdx]:(direct>=0?stations[direct]:null);
+  nameEl.textContent=s?s.name:(on&&loaded?'— Mencari sinyal —':'\u00a0');
+  led.firstChild.nodeValue=direct>=0?'-':freq.toFixed(1);
+  marquee(nameEl);
+  var st;
+  if(!loaded&&!loadFailed) st='Memuat stasiun…';
+  else if(loadFailed) st='Gagal memuat daftar stasiun. Periksa koneksi internet.';
+  else if(!on) st='Tekan ▶ untuk menyalakan, lalu putar dial.';
+  else if(isScanning()) st='Mencari stasiun…';
+  else if(!s) st='Geser dial sampai ketemu stasiun.';
+  else if(state==='connecting') st='Menyambung…';
+  else if(state==='playing') st='Mengudara'+(s.bitrate?' · '+s.bitrate+' kbps':'')+(s.codec?' '+s.codec:'');
+  else if(state==='paused') st='Dijeda. Tekan ▶ untuk lanjut.';
+  else if(state==='error'&&!s.url) st='Link streaming belum diisi di daftar-saluran.json.';
+  else if(state==='error') st='Siaran tidak bisa diputar. Coba stasiun lain.';
+  else st='';
+  statusEl.textContent=st;
+  if('mediaSession' in navigator){
+    var pb=on?((state==='playing'||state==='connecting')?'playing':'paused'):'none';
+    if(pb!==lastPb){ lastPb=pb; try{navigator.mediaSession.playbackState=pb}catch(_){} }
+  }
+  var lc=on&&s&&state==='playing'?'playing':(on&&s&&state==='connecting'?'connecting':'');
+  lamp.className='lamp '+lc;
+  lampTxt.textContent=lc==='playing'?'Live':(lc==='connecting'?'Tunggu':(on?'Siap':'Off'));
+  var dots=track.querySelectorAll('.dot');
+  for(var i=0;i<dots.length;i++){
+    var act=(+dots[i].getAttribute('data-i'))===lockedIdx;
+    dots[i].setAttribute('r',act?6:4); dots[i].setAttribute('opacity',act?1:.75);
+    dots[i].setAttribute('fill',act?'#fff1c9':'#ffb347');
+  }
+  var items=listEl.children;
+  for(var j=0;j<items.length;j++){
+    var di=+items[j].getAttribute('data-i');
+    items[j].classList.toggle('active',di===lockedIdx||di===direct);
+  }
+  updateNoise();
+  updateSignal();
+  marqueeActive();
+}
+
+function updateSignal(){
+  var el=$('sig'); if(!el) return;
+  var bars=el.children, lvl=0;
+  var s=lockedIdx>=0?stations[lockedIdx]:null;
+  if(on&&direct>=0&&state!=='error'){ lvl=state==='playing'?4:(state==='connecting'?2:0); }
+  else if(on&&s&&state!=='error'){
+    var r=Math.abs(freq-s.f)/Math.max(tol,0.01);
+    lvl=r<0.25?4:r<0.5?3:r<0.8?2:1;
+    if(buffering&&lvl>1) lvl--;
+  }
+  el.className='sig '+(lvl>=3?'good':lvl===2?'mid':lvl===1?'low':'');
+  for(var i=0;i<bars.length;i++) bars[i].classList.toggle('on',i<lvl);
+  el.setAttribute('aria-label','Kekuatan sinyal '+lvl+' dari 4');
+}
+function renderList(){
+  listEl.innerHTML='';
+  if(loadFailed){
+    var li=document.createElement('li');li.className='empty';
+    li.appendChild(document.createTextNode('Daftar stasiun tidak bisa dimuat.'));
+    li.appendChild(document.createElement('br'));
+    var b=document.createElement('button');b.textContent='Coba lagi';b.onclick=init;li.appendChild(b);
+    listEl.appendChild(li);return;
+  }
+  if(!loaded){return}
+  var q=search.value.trim().toLowerCase(),n=0;
+  displayOrder().forEach(function(i){
+    var s=stations[i];
+    if(!matchFilter(s)) return;
+    if(q&&s.name.toLowerCase().indexOf(q)<0&&s.tags.toLowerCase().indexOf(q)<0) return;
+    n++;
+    var li=document.createElement('li');li.className='item';li.setAttribute('data-i',i);
+    var f=document.createElement('div');f.className='f';f.textContent=s.f||s.mhz?(s.f||s.mhz).toFixed(1):'—';
+    var t=document.createElement('div');t.className='t';
+    var nm=document.createElement('div');nm.className='n mq';var nmi=document.createElement('span');nmi.className='mq-in';nmi.textContent=s.name;nm.appendChild(nmi);
+    var sub=document.createElement('div');sub.className='s';
+    var tg=s.tags.split(',').filter(Boolean).slice(0,2).join(', ');
+    sub.textContent=[tg,s.bitrate?s.bitrate+' kbps':'',s.codec,s.url?'':'link belum diisi'].filter(Boolean).join(' · ');
+    t.appendChild(nm);t.appendChild(sub);
+    var star=document.createElement('button');star.className='star'+(favs.has(s.id)?' on':'');
+    star.textContent=favs.has(s.id)?'★':'☆';star.setAttribute('aria-label','Favorit');
+    star.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(favs.has(s.id)) favs.delete(s.id); else favs.add(s.id);
+      lsSet('rfm_favs',Array.from(favs));renderList();
+    });
+    li.appendChild(f);li.appendChild(t);li.appendChild(star);
+    li.addEventListener('click',function(){selectStation(i)});
+    listEl.appendChild(li);
+  });
+  $('fstat').textContent='Filter: '+filter.label+' · '+n+' stasiun';
+  marqueeActive();
+  if(!n){
+    var e=document.createElement('li');e.className='empty';
+    e.textContent=filter.type==='fav'&&!q?'Belum ada favorit. Ketuk ☆ pada stasiun.':'Stasiun tidak ditemukan.';
+    listEl.appendChild(e);
+  }
+  updateUI();
+}
+search.addEventListener('input',renderList);
+
+/* ---------- Nama stasiun ---------- */
+var UP={fm:1,am:1,rri:1,dj:1,tv:1,pro1:1,pro2:1,pro3:1,pro4:1};
+function cleanName(raw){
+  var n=String(raw||'');
+  n=n.replace(/https?:\/\/\S+|www\.\S+/gi,' ');
+  n=n.replace(/[\(\[\{][^\)\]\}]*(\b(stream|streaming|online|live|official|server|mp3|aac|hd|kbps|relay)\b|\d+\s*k(bps)?\b)[^\)\]\}]*[\)\]\}]/gi,' ');
+  n=n.replace(/_+/g,' ');
+  n=n.replace(/[\s\-\u2013\u2014|:\u2022\u00b7,]+(live\s+)?(audio\s+)?(streaming|stream|online)(\s+(radio|fm))?\s*$/i,'');
+  n=n.replace(/[\s\-\u2013\u2014|:\u2022\u00b7,.]+(official)\s*$/i,'');
+  n=n.replace(/\s+/g,' ').replace(/^[\s\-\u2013\u2014|:\u2022\u00b7,._]+|[\s\-\u2013\u2014|:\u2022\u00b7,._]+$/g,'');
+  if(n.length>3&&n===n.toLowerCase()){
+    n=n.split(' ').map(function(w){
+      if(UP[w]) return w.toUpperCase();
+      return w.charAt(0).toUpperCase()+w.slice(1);
+    }).join(' ');
+  }
+  return n.length>=2?n:String(raw||'').trim();
+}
+
+/* ---------- Timer tidur ---------- */
+var FADE_MS=30000, timerEnd=0, timerIv=null, tMode='dur', tMin=lsGet('rfm_dur',45), tDone=false;
+var timerEl=$('timer'),tToggle=$('timerToggle'),tModal=$('tModal'),tStat=$('tStat'),tInfo=$('timerInfo'),tMsg=$('tMsg'),
+    durFree=$('durFree'),clockIn=$('clockIn');
+function pad2(n){return (n<10?'0':'')+n}
+function fmtClock(ms){var d=new Date(ms);return pad2(d.getHours())+'.'+pad2(d.getMinutes())}
+function fmtRem(ms){
+  var t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor((t%3600)/60),s=t%60;
+  return h>0?h+':'+pad2(m)+':'+pad2(s):pad2(m)+':'+pad2(s);
+}
+function applyVol(){audio.volume=vol*fadeMul;updateNoise()}
+function renderTimer(rem){
+  timerEl.classList.toggle('active',!!timerEnd);
+  if(timerEnd){
+    var t='Mati '+fmtClock(timerEnd)+' \u00b7 '+fmtRem(rem);
+    if(rem<FADE_MS) t+=' \u00b7 memudar';
+    tInfo.textContent=t;tStat.textContent=t;
+  } else {tInfo.textContent=tDone?'Selesai':'Off';tStat.textContent=tDone?'Timer selesai':'Timer tidak aktif';}
+}
+function tick(){
+  var rem=timerEnd-Date.now();
+  if(rem<=0){endTimer();return}
+  var m=rem<FADE_MS?rem/FADE_MS:1;
+  if(m!==fadeMul){fadeMul=m;applyVol()}
+  renderTimer(rem);
+}
+function startTimer(ms){
+  clearInterval(timerIv);
+  tDone=false;timerEnd=Date.now()+ms;
+  timerIv=setInterval(tick,250);tick();
+}
+function cancelTimer(){
+  clearInterval(timerIv);timerIv=null;timerEnd=0;
+  if(fadeMul!==1){fadeMul=1;applyVol()}
+  renderTimer(0);
+}
+function endTimer(){
+  clearInterval(timerIv);timerIv=null;timerEnd=0;
+  if(on) setPower(false);
+  fadeMul=1;applyVol();
+  tDone=true;renderTimer(0);
+  tMsg.textContent='Timer selesai, radio dimatikan.';
+}
+function setMode(m){
+  tMode=m;
+  $('mDur').classList.toggle('active',m==='dur');
+  $('mClock').classList.toggle('active',m==='clock');
+  $('pDur').hidden=m!=='dur';
+  $('pClock').hidden=m!=='clock';
+}
+function openModal(){tModal.hidden=false;renderTimer(timerEnd?timerEnd-Date.now():0)}
+function closeModal(){tModal.hidden=true;tToggle.focus()}
+tToggle.addEventListener('click',openModal);
+$('tClose').addEventListener('click',closeModal);
+tModal.addEventListener('click',function(e){if(outsideCard(tModal,e)) closeModal()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!tModal.hidden) closeModal();});
+$('mDur').addEventListener('click',function(){setMode('dur')});
+$('mClock').addEventListener('click',function(){setMode('clock')});
+var DUR_MAX=120, DUR_MAX_MANUAL=720;
+var durSlider=$('durSlider');
+if(!(tMin>=1&&tMin<=DUR_MAX_MANUAL)) tMin=45;
+function setDur(m){
+  tMin=m;
+  durFree.value=String(m);
+  var sm=Math.min(m,DUR_MAX);
+  durSlider.value=String(sm);
+  durSlider.style.setProperty('--p',((sm-1)/(DUR_MAX-1)*100)+'%');
+  lsSet('rfm_dur',m);
+}
+durSlider.addEventListener('input',function(){setDur(parseInt(durSlider.value,10))});
+durFree.addEventListener('input',function(){
+  var v=parseInt(durFree.value,10);
+  if(!isNaN(v)&&v>=1&&v<=DUR_MAX_MANUAL) setDur(v);
+});
+setDur(tMin);
+$('tStart').addEventListener('click',function(){
+  var ms=0;
+  if(tMode==='dur'){
+    var mnt=parseInt(durFree.value,10);
+    if(isNaN(mnt)||mnt<1||mnt>DUR_MAX_MANUAL){tMsg.textContent='Durasi harus 1\u2013'+DUR_MAX_MANUAL+' menit.';return}
+    ms=mnt*60000;
+  } else {
+    var v=clockIn.value;
+    if(!v){tMsg.textContent='Pilih jam dulu.';return}
+    var p=v.split(':'),d=new Date();
+    d.setHours(+p[0],+p[1],0,0);
+    if(d.getTime()<=Date.now()+1000) d.setDate(d.getDate()+1);
+    ms=d.getTime()-Date.now();
+  }
+  startTimer(ms);
+  tMsg.textContent='Radio mati pukul '+fmtClock(timerEnd)+'. Volume memudar 30 detik sebelumnya.';
+  closeModal();
+});
+$('tCancel').addEventListener('click',function(){
+  var was=!!timerEnd;cancelTimer();tDone=false;renderTimer(0);
+  tMsg.textContent=was?'Timer dibatalkan.':'';
+  if(was) closeModal();
+});
+document.addEventListener('visibilitychange',function(){if(timerEnd) tick()});
+
+/* ---------- Frekuensi dari nama stasiun ---------- */
+function parseFreq(name){
+  var n=String(name||''), m=n.match(/(?<![\d.,])(8[7-9]|9\d|10[0-8])[.,](\d)(?!\d)/);
+  var f=m?parseFloat(m[1]+'.'+m[2]):NaN;
+  if(!m){
+    m=n.match(/(?<![\d.,])(8[7-9]|9\d|10[0-8])\s*(FM|MHz)\b/i);
+    f=m?parseFloat(m[1]):NaN;
+  }
+  return (f>=MIN&&f<=MAX)?Math.round(f*10)/10:0;
+}
+/* ---------- Filter ---------- */
+function leaveDirect(){ if(direct>=0){ direct=-1; softStop(); } }
+var filter={type:'all',value:'',label:'Semua'}, filterList=[], filterIdx=0, popularSet={};
+var toastEl=$('toast'), toastT=null;
+function matchFilter(s){
+  var t=filter.type;
+  if(t==='manual') return !!s.manual;
+  if(t==='fav') return favs.has(s.id);
+  if(t==='popular') return !!popularSet[s.id];
+  if(t==='freq') return !!s.f;
+  if(t==='nofreq') return !s.f;
+  if(t==='tag') return s.tags.split(',').indexOf(filter.value)>=0;
+  return true;
+}
+function filterOptions(){
+  var opts=[{label:'Semua',type:'all'},{label:'★ Favorit',type:'fav'},{label:'Manual',type:'manual'},{label:'Populer',type:'popular'},{label:'Ada MHz',type:'freq'},{label:'Tanpa MHz',type:'nofreq'}];
+  var cnt={};
+  stations.forEach(function(x){ if(!x.manual) x.tags.split(',').forEach(function(t){ t=t.trim(); if(t.length>1&&t.length<=12) cnt[t]=(cnt[t]||0)+1; }); });
+  Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]}).slice(0,8).forEach(function(t){
+    opts.push({label:t.charAt(0).toUpperCase()+t.slice(1),type:'tag',value:t});
+  });
+  return opts;
+}
+function showToast(msg){
+  toastEl.textContent=msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(function(){toastEl.classList.remove('show')},1900);
+}
+function buildDrop(){
+  var d=$('fdrop'); d.innerHTML='';
+  filterList.forEach(function(o,i){
+    var b=document.createElement('button');
+    b.className='fitem'+(i===filterIdx?' active':'');
+    b.setAttribute('role','option');
+    b.textContent=o.label;
+    b.addEventListener('click',function(e){e.stopPropagation();pickFilter(i)});
+    d.appendChild(b);
+  });
+}
+function pickFilter(i){
+  filterIdx=i; filter=filterList[i];
+  closeDrop();
+  renderList();
+}
+$('filterBtn').addEventListener('click',function(e){
+  e.stopPropagation();
+  var d=$('fdrop');
+  if(!filterList.length){ showToast('Stasiun belum dimuat'); return; }
+  if(d.hidden){ buildDrop(); d.hidden=false; $('fback').hidden=false; } else { closeDrop(); }
+});
+function closeDrop(){ $('fdrop').hidden=true; $('fback').hidden=true; }
+$('fback').addEventListener('click',closeDrop);
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeDrop(); });
+
+/* ---------- Muat stasiun ---------- */
+function fetchStations(){
+  var i=0;
+  return new Promise(function(resolve,reject){
+    (function next(){
+      if(i>=MIRRORS.length) return reject(new Error('gagal'));
+      var m=MIRRORS[i++];
+      var ctl=new AbortController(), to=setTimeout(function(){ctl.abort()},8000);
+      fetch(m+'/json/stations/search?countrycode=ID&hidebroken=true&is_https=true&order=votes&reverse=true&limit=120',{signal:ctl.signal})
+        .then(function(r){clearTimeout(to);if(!r.ok) throw 0;return r.json()})
+        .then(function(d){ if(d&&d.length){apiBase=m;resolve(d)} else next() })
+        .catch(function(){clearTimeout(to);next()});
+    })();
+  });
+}
+/* ---------- Daftar manual (daftar-saluran.json) ---------- */
+function fetchDaftar(){
+  return fetch(DAFTAR_URL,{cache:'no-store'})
+    .then(function(r){if(!r.ok) throw 0;return r.json()})
+    .then(function(d){
+      var seen={},seenF={},out=[];
+      (d&&d.stasiun||[]).forEach(function(x){
+        var nm=String(x&&x.nama||'').trim(), key=nm.toLowerCase();
+        if(!key||seen[key]) return;
+        var url=String(x.url||'').trim(); if(url.indexOf('https://')!==0) url='';
+        var mhz=parseFloat(String(x.frekuensi||'').replace(',','.'));
+        mhz=(mhz>=MIN&&mhz<=MAX)?Math.round(mhz*10)/10:null;
+        var f=(url&&mhz&&!seenF[mhz])?mhz:null; /* hanya yang punya link yang masuk dial */
+        seen[key]=1; if(f) seenF[f]=1;
+        out.push({id:'manual:'+key,name:nm,url:url,tags:String(x.kota||'').toLowerCase(),bitrate:0,codec:'',f:f,mhz:mhz,votes:0,manual:true});
+      });
+      return out;
+    })
+    .catch(function(){showToast('daftar-saluran.json tidak terbaca');return []});
+}
+function init(){
+  loaded=false;loadFailed=false;updateUI();renderList();
+  Promise.all([fetchDaftar(),fetchStations().catch(function(){return []})]).then(function(res){
+    var manual=res[0],data=res[1];
+    var seen={},seenF={},out=[];
+    manual.forEach(function(m){if(m.url) seen[m.name.toLowerCase()]=1;if(m.f) seenF[m.f]=1;out.push(m)});
+    data.forEach(function(s){
+      var url=s.url_resolved||'';
+      var nm=cleanName(s.name);
+      var key=nm.toLowerCase();
+      var f=parseFreq(nm);
+      if(!key||seen[key]||(f&&seenF[f])||url.indexOf('https://')!==0||s.hls===1) return;
+      seen[key]=1;if(f) seenF[f]=1;
+      out.push({id:s.stationuuid,name:nm,url:url,tags:(s.tags||'').toLowerCase(),bitrate:s.bitrate||0,codec:s.codec||'',f:f||null,votes:s.votes||0});
+    });
+    out.sort(function(a,b){ var x=a.f||a.mhz, y=b.f||b.mhz; if(x&&y) return x-y; return (y?1:0)-(x?1:0); });
+    stations=out;tol=0.1;
+    popularSet={};
+    stations.filter(function(x){return !x.manual}).sort(function(a,b){return b.votes-a.votes}).slice(0,20).forEach(function(x){popularSet[x.id]=1});
+    filterList=filterOptions();filterIdx=0;filter=filterList[0]||filter;
+    loaded=true;loadFailed=stations.length===0;
+    buildDial();winW=dial.clientWidth||winW;
+    var fst=stations.filter(function(x){return x.f})[0];
+    if(freq<MIN||freq>MAX||isNaN(freq)) freq=fst?fst.f:98.0;
+    lockedIdx=-2;setFreq(freq);
+    renderList();updateUI();
+  }).catch(function(){loadFailed=true;loaded=false;updateUI();renderList()});
+}
+
+winW=dial.clientWidth||320;
+/* ---------- PWA: service worker & ajakan pasang ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});
+}
+var deferredPwa=null, ipwa=$('ipwa'), pwaTimer=null, pwaHideT=null, pwaDone=false;
+var installed=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+function hidePwa(){ ipwa.hidden=true; clearTimeout(pwaHideT); }
+function maybeShowPwa(){
+  if(!deferredPwa||installed||donasiOpen||pwaDone||pwaTimer) return;
+  pwaTimer=setTimeout(function(){
+    pwaTimer=null;
+    if(deferredPwa&&!installed&&!donasiOpen){
+      pwaDone=true;
+      ipwa.hidden=false;
+      pwaHideT=setTimeout(hidePwa,5000);
+    }
+  },5000);
+}
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault(); deferredPwa=e; maybeShowPwa();
+});
+$('ipwaNo').addEventListener('click',hidePwa);
+$('ipwaYes').addEventListener('click',function(){
+  if(!deferredPwa){ hidePwa(); return; }
+  deferredPwa.prompt();
+  deferredPwa.userChoice.then(function(){ deferredPwa=null; hidePwa(); });
+});
+window.addEventListener('appinstalled',function(){ installed=true; hidePwa(); });
+
+var dModal=$('dModal');
+var donasiOpen=false;
+function closeDonasi(){ dModal.hidden=true; donasiOpen=false; maybeShowPwa(); }
+// Sekali buka dengan ?nodonasi, perangkat ini tidak lagi menampilkan popup donasi. ?nodonasi=0 untuk mengaktifkannya lagi.
+var qsDon=new URLSearchParams(location.search);
+if(qsDon.has('nodonasi')) lsSet('rfm_no_donasi', qsDon.get('nodonasi')!=='0');
+var noDonasi=lsGet('rfm_no_donasi',false);
+if(SHOW_DONASI && !noDonasi){ dModal.hidden=false; donasiOpen=true; }
+if(noDonasi) $('donateLink').style.display='none';
+maybeShowPwa();
+$('dNanti').addEventListener('click',closeDonasi);
+$('dDonasi').addEventListener('click',closeDonasi);
+function outsideCard(modal,e){
+  var r=modal.querySelector('.sheet').getBoundingClientRect();
+  return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+}
+
+
+['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+document.addEventListener('wheel',function(e){if(e.ctrlKey) e.preventDefault()},{passive:false});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].indexOf(e.key)>=0) e.preventDefault()});
+buildDial();setFreq(freq);
+init();
+})();
+</script>
+</body>
+</html>
