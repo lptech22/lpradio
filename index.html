@@ -56,7 +56,7 @@
   <div class="fstat" id="fstat"></div>
   <ul class="list" id="list"></ul>
 
-  <footer>by lptech v1.0.0 <a id="donateLink" class="donate-link" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a></footer>
+  <footer>by lptech v1.1.0 <a id="donateLink" class="donate-link" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a></footer>
 </div>
 
 <div class="modal" id="dModal" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -122,7 +122,7 @@ var favs=new Set(lsGet('rfm_favs',[])), tab='all', vol=1;
 var winW=dial.clientWidth||320, tuneT=null, connT=null, animId=0;
 var fadeMul=1, buffering=false, direct=-1;
 var lastPb='', lastMetaId='';
-var DAFTAR_URL='/daftar-saluran.json'; /* daftar stasiun manual */
+var DAFTAR_URL='/api/stasiun'; /* daftar stasiun manual dari database */
 var SHOW_DONASI=true; /* false = popup donasi tidak pernah muncul */ /* pengali volume saat fade timer */
 var scanning=false, scanId=0; /* mode cari stasiun otomatis */
 
@@ -431,7 +431,7 @@ function updateUI(){
   else if(state==='connecting') st='Menyambung…';
   else if(state==='playing') st='Mengudara'+(s.bitrate?' · '+s.bitrate+' kbps':'')+(s.codec?' '+s.codec:'');
   else if(state==='paused') st='Dijeda. Tekan ▶ untuk lanjut.';
-  else if(state==='error'&&!s.url) st='Link streaming belum diisi di daftar-saluran.json.';
+  else if(state==='error'&&!s.url) st='Link streaming belum diisi untuk stasiun ini.';
   else if(state==='error') st='Siaran tidak bisa diputar. Coba stasiun lain.';
   else st='';
   statusEl.textContent=st;
@@ -717,7 +717,7 @@ function fetchStations(){
     })();
   });
 }
-/* ---------- Daftar manual (daftar-saluran.json) ---------- */
+/* ---------- Daftar manual (database) ---------- */
 function fetchDaftar(){
   return fetch(DAFTAR_URL,{cache:'no-store'})
     .then(function(r){if(!r.ok) throw 0;return r.json()})
@@ -735,7 +735,7 @@ function fetchDaftar(){
       });
       return out;
     })
-    .catch(function(){showToast('daftar-saluran.json tidak terbaca');return []});
+    .catch(function(){showToast('Daftar saluran manual tidak terbaca');return []});
 }
 function init(){
   loaded=false;loadFailed=false;updateUI();renderList();

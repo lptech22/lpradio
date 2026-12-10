@@ -1,4 +1,4 @@
-# LP Radio v1.0.0
+# LP Radio v1.1.0
 
 Radio FM Internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai aplikasi di HP.
 
@@ -19,7 +19,8 @@ style.css           tampilan
 sw.js               service worker (cache halaman)
 manifest.webmanifest  data aplikasi PWA
 img/                favicon dan ikon
-daftar-saluran.json stasiun manual (sementara, diganti database di v1.1.0)
+functions/api/[[path]].js  API Cloudflare (baca saluran dari D1)
+schema.sql          pembuat tabel dan data awal D1
 README.md
 CHANGELOG.md
 ```
@@ -33,13 +34,18 @@ CHANGELOG.md
 
 Setelah update, pasang ulang aplikasi di HP agar service worker baru aktif.
 
-## Stasiun manual (sementara)
+## Database saluran (Cloudflare D1)
 
-Edit `daftar-saluran.json`. Setiap stasiun berisi `nama`, `kota`, `frekuensi`, dan `url`.
+Stasiun manual disimpan di D1 dan dibaca lewat `GET /api/stasiun`. Pengaturan pertama kali:
 
-- `url` harus link audio langsung berawalan `https://`.
-- Selama `url` kosong, stasiun tampil di daftar tapi belum bisa diputar.
-- Tidak boleh ada koma setelah stasiun terakhir.
+1. Cloudflare, Storage & Databases, D1, buat database (misalnya `lpradio-db`).
+2. Buka Console database itu, tempel isi `schema.sql`, jalankan.
+3. Proyek Pages, Settings, Bindings, tambah D1 dengan nama variabel `DB`, pilih database tadi.
+4. Deploy ulang proyek Pages.
+
+Cek: buka `/api/stasiun`, harus muncul daftar saluran dalam format JSON.
+
+Aturan data: `url` harus berawalan `https://`. Selama `url` kosong, stasiun tampil di daftar tapi belum bisa diputar. Nama stasiun tidak boleh kembar (huruf besar/kecil diabaikan). Panel admin untuk mengubah data menyusul di v1.2.0.
 
 ## Popup donasi
 
@@ -50,4 +56,4 @@ Edit `daftar-saluran.json`. Setiap stasiun berisi `nama`, `kota`, `frekuensi`, d
 
 - Stream `http://` tidak bisa diputar dari halaman https (diblokir browser).
 - Bunyi notifikasi berasal dari Chrome dan mengikuti pengaturan Chrome di HP.
-- Data stasiun berasal dari radio-browser.info dan `daftar-saluran.json`.
+- Data stasiun berasal dari radio-browser.info dan database D1.
