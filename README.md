@@ -10,18 +10,18 @@ Radio FM internet untuk Indonesia dalam satu halaman, bisa dipasang sebagai apli
 - Timer tidur 1 sampai 720 menit, volume turun pelan 30 detik sebelum mati.
 - Notifikasi media Chrome dengan tombol previous, play/pause, next, dan stop.
 - PWA: kartu pasang aplikasi, halaman tetap terbuka saat offline (stream tetap butuh internet).
-- Panel admin di `/admin`: tambah saluran manual, import CSV, dan unduh template CSV.
+- Panel admin di `/admin`: tambah saluran, edit, aktifkan atau nonaktifkan (toggle), hapus, import CSV, dan unduh template CSV. Tampilan liquid glass dengan mode terang dan gelap.
 
 ## Struktur
 
 ```
 index.html          halaman radio
 admin.html          panel admin (login dulu)
-style.css           tampilan
+style.css           tampilan halaman radio
 sw.js               service worker (cache halaman)
 manifest.webmanifest  data aplikasi PWA
 img/                favicon dan ikon
-functions/api/[[path]].js  API Cloudflare (baca saluran dari D1, login admin, tulis saluran)
+functions/api/[[path]].js  API Cloudflare (baca saluran dari D1, login admin, ubah dan hapus saluran)
 schema.sql          pembuat tabel dan data awal D1
 README.md
 CHANGELOG.md
@@ -60,7 +60,11 @@ Aturan data: `url` harus berawalan `https://`. Selama `url` kosong, stasiun tamp
 
 Password hanya disimpan di Secret Pages, jangan pernah ditulis di repo atau di chat.
 
+Di daftar saluran, toggle mengatur aktif atau nonaktif. Saluran nonaktif tidak tampil di halaman radio. Tombol pensil untuk edit, tombol tong sampah untuk hapus (permanen, ada konfirmasi).
+
 Import CSV memakai kolom `nama,kota,frekuensi,url,aktif`. Unduh template dari halaman admin. Nama yang sudah ada akan dilewati, dan maksimal 500 baris per import.
+
+Tombol bulat di pojok kanan atas mengganti mode terang dan gelap. Pilihannya tersimpan di perangkat.
 
 ## Popup donasi
 
@@ -72,4 +76,4 @@ Import CSV memakai kolom `nama,kota,frekuensi,url,aktif`. Unduh template dari ha
 - Stream `http://` tidak bisa diputar dari halaman https (diblokir browser).
 - Bunyi notifikasi berasal dari Chrome dan mengikuti pengaturan Chrome di HP.
 - Data stasiun berasal dari radio-browser.info dan database D1.
-- Saluran belum bisa dihapus atau dinonaktifkan dari panel admin. Itu rencana berikutnya.
+- Perubahan aktif atau nonaktif bisa terlihat di halaman radio sampai sekitar 30 detik kemudian, karena cache API.
