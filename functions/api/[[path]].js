@@ -1,4 +1,4 @@
-// functions/api/[[path]].js - LP Radio v1.2.0
+// functions/api/[[path]].js - LP Radio v1.2.0 (tahap 2a)
 // Menangani semua alamat /api/*. Butuh binding D1 bernama DB.
 // Secret Pages untuk admin: ADMIN_EMAIL dan ADMIN_PASSWORD.
 
@@ -58,7 +58,7 @@ async function login(request, env) {
   return json({ ok: true }, 200, { 'Set-Cookie': cookie });
 }
 
-// Validasi satu saluran, dipakai untuk form manual dan import CSV
+// Validasi satu saluran, dipakai untuk form manual, import CSV, dan edit
 function validasi(s) {
   const nama = String(s.nama ?? '').trim();
   const kota = String(s.kota ?? '').trim();
@@ -112,6 +112,29 @@ async function tambahStasiun(request, env) {
   return json({ ok: true });
 }
 
+async function ubahStasiun(request, env, id) {
+  const v = validasi(await bacaBody(request));
+  if (v.error) return json({ error: v.error }, 400);
+  const d = v.data;
+  try {
+    const r = await env.DB
+      .prepare("UPDATE stasiun SET nama = ?, kota = ?, frekuensi = ?, url = ?, aktif = ?, diubah = datetime('now') WHERE id = ?")
+      .bind(d.nama, d.kota, d.frekuensi, d.url, d.aktif, id)
+      .run();
+    if (r.meta && r.meta.changes === 0) return json({ error: 'Saluran tidak ditemukan' }, 404);
+  } catch (e) {
+    if (String(e.message || e).includes('UNIQUE')) return json({ error: 'Nama sudah ada' }, 409);
+    throw e;
+  }
+  return json({ ok: true });
+}
+
+async function hapusStasiun(env, id) {
+  const r = await env.DB.prepare('DELETE FROM stasiun WHERE id = ?').bind(id).run();
+  if (r.meta && r.meta.changes === 0) return json({ error: 'Saluran tidak ditemukan' }, 404);
+  return json({ ok: true });
+}
+
 async function importStasiun(request, env) {
   const body = await bacaBody(request);
   if (!Array.isArray(body.rows)) return json({ error: 'Format data tidak sesuai' }, 400);
@@ -156,6 +179,15 @@ export async function onRequest({ request, env }) {
 
     if (path.startsWith('admin/')) {
       if (!(await sesiValid(request, env))) return json({ error: 'Belum login' }, 401);
+
+      const satu = path.match(/^admin\/stasiun\/(\d+)$/);
+      if (satu) {
+        const id = Number(satu[1]);
+        if (method === 'PUT') return await ubahStasiun(request, env, id);
+        if (method === 'DELETE') return await hapusStasiun(env, id);
+        return json({ error: 'Metode tidak didukung' }, 405);
+      }
+
       if (path === 'admin/stasiun' && method === 'GET') return await semuaStasiun(env);
       if (path === 'admin/stasiun' && method === 'POST') return await tambahStasiun(request, env);
       if (path === 'admin/import' && method === 'POST') return await importStasiun(request, env);
