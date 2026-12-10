@@ -39,7 +39,8 @@ Setelah update, pasang ulang aplikasi di HP agar service worker baru aktif.
 Stasiun manual disimpan di D1 dan dibaca lewat `GET /api/stasiun`. Pengaturan pertama kali:
 
 1. Cloudflare, Storage & Databases, D1, buat database (misalnya `lpradio-db`).
-2. Buka Console database itu, tempel isi `schema.sql`, jalankan.
+2. Buka Console database itu. `schema.sql` berisi 3 perintah (satu per baris). Tempel dan jalankan satu per satu, jangan sekaligus.
+   Setelah itu cek dengan `SELECT COUNT(*) AS total FROM stasiun;` (hasil harus 9).
 3. Proyek Pages, Settings, Bindings, tambah D1 dengan nama variabel `DB`, pilih database tadi.
 4. Deploy ulang proyek Pages.
 
