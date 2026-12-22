@@ -52,11 +52,12 @@
       <button class="tab active" id="filterBtn" aria-haspopup="listbox">Filter</button>
       <div class="fdrop" id="fdrop" role="listbox" hidden></div>
     </div>
+    <button class="tab" id="tambahBtn" type="button">+ Tambah</button>
   </div>
   <div class="fstat" id="fstat"></div>
   <ul class="list" id="list"></ul>
 
-  <footer>by lptech v1.1.0 <a id="donateLink" class="donate-link" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a></footer>
+  <footer>by lptech v1.3.0 <a id="donateLink" class="donate-link" href="https://lpnote.web.app/donasi" target="_blank" rel="noopener">Donasi</a></footer>
 </div>
 
 <div class="modal" id="dModal" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -95,6 +96,22 @@
   </div>
 </div>
 
+<div class="modal" id="aModal" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle">
+  <form class="sheet" id="formTambahPublik" novalidate>
+    <div class="sheet-head"><h2 id="aTitle">Tambah saluran</h2><button type="button" class="x" id="aClose" aria-label="Tutup">✕</button></div>
+    <p class="tstat" id="aInfo">Saluran langsung tampil untuk semua pengguna.</p>
+    <div class="tform">
+      <label class="tfield">Nama <input type="text" id="aNama" maxlength="100" required></label>
+      <label class="tfield">Kota <input type="text" id="aKota" maxlength="60"></label>
+      <label class="tfield">Frekuensi (87,5 sampai 108, boleh kosong) <input type="text" id="aFrek" inputmode="decimal" placeholder="contoh 99,5"></label>
+      <label class="tfield">URL stream (https://) <input type="url" id="aUrl" placeholder="https://..." required></label>
+    </div>
+    <div id="aTurnstile" class="tform"></div>
+    <div class="trow"><button type="submit" class="tact" id="aKirim">Tambah</button><button type="button" class="tact ghost" id="aBatal">Batal</button></div>
+    <div class="tmsg" id="aMsg"></div>
+  </form>
+</div>
+
 <div class="fback" id="fback" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -125,6 +142,7 @@ var lastPb='', lastMetaId='';
 var DAFTAR_URL='/api/stasiun'; /* daftar stasiun manual dari database */
 var SHOW_DONASI=true; /* false = popup donasi tidak pernah muncul */ /* pengali volume saat fade timer */
 var scanning=false, scanId=0; /* mode cari stasiun otomatis */
+var TURNSTILE_SITEKEY=''; /* isi site key Turnstile untuk aktifkan verifikasi tambah saluran */
 
 var audio=new Audio(); audio.preload='none'; audio.volume=vol;
 
@@ -504,6 +522,11 @@ function renderList(){
       lsSet('rfm_favs',Array.from(favs));renderList();
     });
     li.appendChild(f);li.appendChild(t);li.appendChild(star);
+    if(s.dbId&&milik.has(s.dbId)){
+      var del=document.createElement('button');del.className='star hapus-milik';del.textContent='✕';del.setAttribute('aria-label','Hapus saluran saya');
+      del.addEventListener('click',function(e){e.stopPropagation();hapusMilik(s)});
+      li.appendChild(del);
+    }
     li.addEventListener('click',function(){selectStation(i)});
     listEl.appendChild(li);
   });
@@ -702,6 +725,78 @@ function closeDrop(){ $('fdrop').hidden=true; $('fback').hidden=true; }
 $('fback').addEventListener('click',closeDrop);
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeDrop(); });
 
+/* ---------- Tambah & hapus saluran (publik) ---------- */
+var milik=new Set(lsGet('rfm_milik',[]));
+function tokenPerangkat(){
+  var t=lsGet('rfm_token','');
+  if(typeof t!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(t)){
+    var b=new Uint8Array(32);crypto.getRandomValues(b);
+    t=btoa(String.fromCharCode.apply(null,b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    lsSet('rfm_token',t);
+  }
+  return t;
+}
+var turnstileId=null;
+function renderTurnstile(){
+  if(!TURNSTILE_SITEKEY) return;
+  var go=function(){
+    if(!window.turnstile) return;
+    if(turnstileId===null) turnstileId=turnstile.render('#aTurnstile',{sitekey:TURNSTILE_SITEKEY});
+    else turnstile.reset(turnstileId);
+  };
+  if(window.turnstile){go();return}
+  if(!document.getElementById('tsScript')){
+    var sc=document.createElement('script');sc.id='tsScript';sc.async=true;
+    sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    sc.onload=go;document.head.appendChild(sc);
+  }
+}
+function aPesan(teks,salah){var el=$('aMsg');el.textContent=teks;el.style.color=salah?'#ff8a70':'';}
+function bukaTambah(){
+  $('aModal').hidden=false;aPesan('',false);
+  renderTurnstile();
+}
+function tutupTambah(){$('aModal').hidden=true}
+$('tambahBtn').addEventListener('click',bukaTambah);
+$('aClose').addEventListener('click',tutupTambah);
+$('aBatal').addEventListener('click',tutupTambah);
+$('aModal').addEventListener('click',function(e){if(e.target===this) tutupTambah()});
+$('formTambahPublik').addEventListener('submit',function(e){
+  e.preventDefault();
+  var body={nama:$('aNama').value,kota:$('aKota').value,frekuensi:$('aFrek').value,url:$('aUrl').value};
+  if(turnstileId!==null) body['cf-turnstile-response']=turnstile.getResponse(turnstileId)||'';
+  var kirim=$('aKirim');kirim.disabled=true;aPesan('Menyimpan…',false);
+  fetch('/api/stasiun',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Pemilik':tokenPerangkat()},body:JSON.stringify(body)})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
+    .then(function(r){
+      kirim.disabled=false;
+      if(!r.ok){
+        aPesan(r.d.error||'Gagal menambah saluran',true);
+        if(turnstileId!==null) turnstile.reset(turnstileId);
+        return;
+      }
+      if(r.d.id) milik.add(r.d.id);
+      lsSet('rfm_milik',Array.from(milik));
+      $('formTambahPublik').reset();
+      tutupTambah();
+      showToast('Saluran ditambahkan');
+      init();
+    })
+    .catch(function(){kirim.disabled=false;aPesan('Tidak bisa terhubung ke server',true)});
+});
+function hapusMilik(s){
+  if(!confirm('Hapus saluran "'+s.name+'"? Tidak bisa dikembalikan.')) return;
+  fetch('/api/stasiun/'+s.dbId,{method:'DELETE',cache:'no-store',headers:{'X-Pemilik':tokenPerangkat()}})
+    .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
+    .then(function(r){
+      if(!r.ok){showToast(r.d.error||'Gagal menghapus');return}
+      milik.delete(s.dbId);lsSet('rfm_milik',Array.from(milik));
+      showToast('Saluran dihapus');
+      init();
+    })
+    .catch(function(){showToast('Tidak bisa terhubung ke server')});
+}
+
 /* ---------- Muat stasiun ---------- */
 function fetchStations(){
   var i=0;
@@ -731,7 +826,7 @@ function fetchDaftar(){
         mhz=(mhz>=MIN&&mhz<=MAX)?Math.round(mhz*10)/10:null;
         var f=(url&&mhz&&!seenF[mhz])?mhz:null; /* hanya yang punya link yang masuk dial */
         seen[key]=1; if(f) seenF[f]=1;
-        out.push({id:'manual:'+key,name:nm,url:url,tags:String(x.kota||'').toLowerCase(),bitrate:0,codec:'',f:f,mhz:mhz,votes:0,manual:true});
+        out.push({id:'manual:'+key,dbId:x.id,name:nm,url:url,tags:String(x.kota||'').toLowerCase(),bitrate:0,codec:'',f:f,mhz:mhz,votes:0,manual:true});
       });
       return out;
     })

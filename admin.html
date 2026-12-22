@@ -176,9 +176,27 @@
     </section>
 
     <section class="kaca">
-      <h2>Daftar saluran <small id="jumlah"></small></h2>
-      <div id="daftar"></div>
-      <p id="kosong" class="kosong" hidden>Belum ada saluran.</p>
+      <h2>Batas pengguna</h2>
+      <p class="kecil">Jumlah maksimal saluran yang bisa ditambahkan satu perangkat lewat halaman radio.</p>
+      <form id="formBatas">
+        <label class="label" for="inBatas">Maksimal saluran per perangkat</label>
+        <input class="input" type="number" id="inBatas" min="1" max="1000" step="1" inputmode="numeric" required>
+        <button type="submit" class="tombol">Simpan</button>
+      </form>
+      <div id="pesanBatas" class="pesan"></div>
+    </section>
+
+    <section class="kaca">
+      <h2>Dari admin <small id="jumlahAdmin"></small></h2>
+      <div id="daftarAdmin"></div>
+      <p id="kosongAdmin" class="kosong" hidden>Belum ada saluran dari admin.</p>
+    </section>
+
+    <section class="kaca">
+      <h2>Dari pengguna <small id="jumlahPengguna"></small></h2>
+      <p class="kecil">Dikelompokkan per perangkat (kode). Admin bisa mengedit, menonaktifkan, atau menghapus saluran mana pun.</p>
+      <div id="daftarPengguna"></div>
+      <p id="kosongPengguna" class="kosong" hidden>Belum ada saluran dari pengguna.</p>
     </section>
   </div>
 
@@ -276,16 +294,46 @@
       tampilPanel();
       daftar = r.data.stasiun || [];
       renderDaftar();
+      if (!$('inBatas').value) muatPengaturan();
     });
   }
 
-  function renderDaftar() {
-    var wadah = $('daftar');
-    wadah.textContent = '';
-    $('jumlah').textContent = daftar.length + ' saluran';
-    $('kosong').hidden = daftar.length > 0;
+  function muatPengaturan() {
+    return api('admin/pengaturan').then(function (r) {
+      if (r.ok) $('inBatas').value = r.data.batas_per_pengguna;
+    });
+  }
 
-    daftar.forEach(function (s) {
+  $('formBatas').addEventListener('submit', function (e) {
+    e.preventDefault();
+    api('admin/pengaturan', 'PUT', { batas_per_pengguna: $('inBatas').value }).then(function (r) {
+      if (r.status === 401) { tampilLogin(); return; }
+      if (!r.ok) { pesan('pesanBatas', r.data.error || 'Gagal menyimpan', true); return; }
+      pesan('pesanBatas', 'Batas disimpan: ' + r.data.batas_per_pengguna + ' saluran per perangkat.', false);
+    }).catch(function () { pesan('pesanBatas', 'Tidak bisa terhubung ke server', true); });
+  });
+
+  function renderDaftar() {
+    var adm = daftar.filter(function (s) { return s.sumber !== 'pengguna'; });
+    var pgn = daftar.filter(function (s) { return s.sumber === 'pengguna'; });
+    pgn.sort(function (a, b) {
+      if (a.kode !== b.kode) return a.kode < b.kode ? -1 : 1;
+      return b.id - a.id;
+    });
+    var perangkat = {};
+    pgn.forEach(function (s) { perangkat[s.kode] = 1; });
+    $('jumlahAdmin').textContent = adm.length + ' saluran';
+    $('jumlahPengguna').textContent = pgn.length + ' saluran · ' + Object.keys(perangkat).length + ' perangkat';
+    $('kosongAdmin').hidden = adm.length > 0;
+    $('kosongPengguna').hidden = pgn.length > 0;
+    renderBagian($('daftarAdmin'), adm, false);
+    renderBagian($('daftarPengguna'), pgn, true);
+  }
+
+  function renderBagian(wadah, daftarBagian, dariPengguna) {
+    wadah.textContent = '';
+
+    daftarBagian.forEach(function (s) {
       var item = document.createElement('div');
       item.className = 'daftar-item' + (s.aktif ? '' : ' nonaktif');
 
@@ -299,6 +347,7 @@
         s.frekuensi == null ? 'tanpa MHz' : s.frekuensi + ' MHz',
         s.url ? 'stream siap' : 'belum ada URL'
       ].join(' · ');
+      if (dariPengguna) meta.textContent += ' · kode ' + s.kode + (s.dibuat ? ' · ' + s.dibuat + ' UTC' : '');
       info.appendChild(nama);
       info.appendChild(meta);
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0
+
+- Tambah saluran tanpa login lewat tombol **+ Tambah**. Saluran langsung tampil untuk semua pengguna.
+- Pengguna hanya bisa menghapus saluran yang ditambahkan dari perangkatnya (`DELETE /api/stasiun/:id` dengan header `X-Pemilik`).
+- Batas 15 saluran per perangkat (bisa diubah admin di panel) dan 5 tambah per IP per jam. Verifikasi Turnstile opsional.
+- Panel admin: daftar dibagi menjadi Dari admin dan Dari pengguna, dengan kode perangkat untuk saluran pengguna.
+- Tabel baru `pengaturan` dan `batas_ip`, kolom baru `stasiun.pemilik`. Jalankan `migrasi/v1.3.0.sql` sekali.
+- `kota` dibatasi 60 karakter, untuk admin dan publik.
+- Service worker cache diganti ke `lpradio-v1.3.0`.
+
 ## v1.1.0
 
 - Stasiun manual sekarang disimpan di database Cloudflare D1, bukan lagi `daftar-saluran.json` (file dihapus).

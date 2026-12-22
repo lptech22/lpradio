@@ -2,7 +2,7 @@
 // Service worker sederhana: halaman utama disimpan sebagai cadangan offline.
 // Strategi network-first. API dan halaman admin tidak pernah disimpan.
 
-const CACHE = 'lpradio-v1.1.0';
+const CACHE = 'lpradio-v1.3.0';
 const PAGES = ['/', '/style.css', '/manifest.webmanifest'];
 
 const norm = (p) => (p === '/index.html' ? '/' : p);
