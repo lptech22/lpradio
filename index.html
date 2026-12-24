@@ -112,6 +112,21 @@
   </form>
 </div>
 
+<div class="modal" id="hModal" hidden role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="hTitle">Hapus saluran?</h2><button type="button" class="x" id="hClose" aria-label="Tutup">✕</button></div>
+    <div class="hdetail">
+      <div class="hbaris"><span>Nama</span><b id="hNama"></b></div>
+      <div class="hbaris"><span>Kota</span><b id="hKota"></b></div>
+      <div class="hbaris"><span>Frekuensi</span><b id="hFrek"></b></div>
+      <div class="hbaris"><span>URL stream</span><b id="hUrl"></b></div>
+    </div>
+    <p class="tstat" id="hInfo">Saluran ini akan dihapus permanen dan tidak bisa dikembalikan.</p>
+    <div class="trow"><button type="button" class="tact ghost" id="hBatal">Batal</button><button type="button" class="tact hapus-btn" id="hYa">Hapus</button></div>
+    <div class="tmsg" id="hMsg"></div>
+  </div>
+</div>
+
 <div class="fback" id="fback" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -523,8 +538,9 @@ function renderList(){
     });
     li.appendChild(f);li.appendChild(t);li.appendChild(star);
     if(s.dbId&&milik.has(s.dbId)){
-      var del=document.createElement('button');del.className='star hapus-milik';del.textContent='✕';del.setAttribute('aria-label','Hapus saluran saya');
-      del.addEventListener('click',function(e){e.stopPropagation();hapusMilik(s)});
+      var del=document.createElement('button');del.className='star hapus-milik';del.type='button';del.setAttribute('aria-label','Hapus saluran saya');
+      del.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
+      del.addEventListener('click',function(e){e.stopPropagation();bukaHapusMilik(s)});
       li.appendChild(del);
     }
     li.addEventListener('click',function(){selectStation(i)});
@@ -784,18 +800,35 @@ $('formTambahPublik').addEventListener('submit',function(e){
     })
     .catch(function(){kirim.disabled=false;aPesan('Tidak bisa terhubung ke server',true)});
 });
-function hapusMilik(s){
-  if(!confirm('Hapus saluran "'+s.name+'"? Tidak bisa dikembalikan.')) return;
+var hapusTarget=null;
+function bukaHapusMilik(s){
+  hapusTarget=s;
+  $('hNama').textContent=s.name;
+  $('hKota').textContent=s.tags?s.tags.charAt(0).toUpperCase()+s.tags.slice(1):'-';
+  $('hFrek').textContent=s.mhz?s.mhz.toFixed(1)+' MHz':'Tanpa MHz';
+  $('hUrl').textContent=s.url||'Belum ada URL';
+  $('hMsg').textContent='';
+  $('hYa').disabled=false;
+  $('hModal').hidden=false;
+}
+function tutupHapus(){$('hModal').hidden=true;hapusTarget=null}
+$('hClose').addEventListener('click',tutupHapus);
+$('hBatal').addEventListener('click',tutupHapus);
+$('hModal').addEventListener('click',function(e){if(e.target===this) tutupHapus()});
+$('hYa').addEventListener('click',function(){
+  var s=hapusTarget; if(!s) return;
+  $('hYa').disabled=true;$('hMsg').textContent='Menghapus…';
   fetch('/api/stasiun/'+s.dbId,{method:'DELETE',cache:'no-store',headers:{'X-Pemilik':tokenPerangkat()}})
     .then(function(r){return r.json().catch(function(){return {}}).then(function(d){return {ok:r.ok,d:d}})})
     .then(function(r){
-      if(!r.ok){showToast(r.d.error||'Gagal menghapus');return}
+      if(!r.ok){$('hYa').disabled=false;$('hMsg').textContent=r.d.error||'Gagal menghapus';return}
       milik.delete(s.dbId);lsSet('rfm_milik',Array.from(milik));
+      tutupHapus();
       showToast('Saluran dihapus');
       init();
     })
-    .catch(function(){showToast('Tidak bisa terhubung ke server')});
-}
+    .catch(function(){$('hYa').disabled=false;$('hMsg').textContent='Tidak bisa terhubung ke server'});
+});
 
 /* ---------- Muat stasiun ---------- */
 function fetchStations(){

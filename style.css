@@ -223,3 +223,11 @@ footer a{color:#a8925f}
 
 /* v1.3.0: tombol tambah bulat di pojok kanan atas */
 .tambah-bulat{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;z-index:30;width:40px;height:40px;border-radius:50%;border:1px solid var(--brass2);background:#1c120a;color:var(--amber);font-size:24px;line-height:1;padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+
+/* v1.3.0: modal hapus dan ikon tong sampah */
+.hdetail{display:flex;flex-direction:column;margin-top:4px}
+.hbaris{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:13px;color:#b9a47c;padding:10px 0;border-bottom:1px solid #3a2614}
+.hbaris b{color:var(--ink);font-weight:600;font-size:14px;text-align:right;word-break:break-all}
+.hapus-btn{background:#c0412e;color:#fff}
+.hapus-milik{display:grid;place-items:center;padding:6px;color:#e0664a}
+.hapus-milik svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
