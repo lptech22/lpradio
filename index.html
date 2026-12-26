@@ -20,12 +20,11 @@
   z-index: 50;
   width: 44px;
   height: 44px;
+  padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(201,162,74,.45);
   background: rgba(44,26,15,.85);
   color: #ffc47a;
-  font-size: 22px;
-  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -34,13 +33,19 @@
   transition: transform .15s ease, background .2s ease;
 }
 .refresh-bulat:active { transform: scale(.92); }
-.refresh-bulat .ico { display: inline-block; }
+.refresh-bulat .ico {
+  width: 22px;
+  height: 22px;
+  display: block;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
 .refresh-bulat.spinning .ico {
-  animation: rfm-spin .8s cubic-bezier(.4,0,.2,1);
+  animation: rfm-spin .6s linear;
 }
 @keyframes rfm-spin {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 /* ---------- Hint Link Direct ---------- */
@@ -55,7 +60,7 @@
 </style>
 </head>
 <body>
-<button class="refresh-bulat" id="refreshBtn" type="button" aria-label="Muat ulang stasiun" title="Muat ulang stasiun"><span class="ico">↻</span></button>
+<button class="refresh-bulat" id="refreshBtn" type="button" aria-label="Muat ulang stasiun" title="Muat ulang stasiun"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
 <button class="tambah-bulat" id="tambahBtn" type="button" aria-label="Tambah saluran" title="Tambah saluran">+</button>
 <div class="wrap">
   <h1>Radio FM Internet<small>Stasiun Indonesia</small></h1>
@@ -992,7 +997,7 @@ $('refreshBtn').addEventListener('click', function(){
   b.classList.remove('spinning');
   void b.offsetWidth; /* paksa reflow agar animasi bisa diulang */
   b.classList.add('spinning');
-  setTimeout(function(){ b.classList.remove('spinning'); }, 800);
+  setTimeout(function(){ b.classList.remove('spinning'); }, 600);
   init();
   showToast('Memuat ulang stasiun');
 });
