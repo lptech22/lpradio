@@ -777,6 +777,7 @@ function buildDrop(){
 }
 function pickFilter(i){
   filterIdx=i; filter=filterList[i];
+  lsSet('rfm_filter',{type:filter.type,value:filter.value||'',label:filter.label});
   closeDrop();
   renderList();
 }
@@ -933,7 +934,10 @@ function init(){
     stations=out;tol=0.1;
     popularSet={};
     stations.filter(function(x){return !x.manual}).sort(function(a,b){return b.votes-a.votes}).slice(0,20).forEach(function(x){popularSet[x.id]=1});
-    filterList=filterOptions();filterIdx=0;filter=filterList[0]||filter;
+    filterList=filterOptions();
+    var fi=0, sv=lsGet('rfm_filter',null);
+    if(sv&&sv.type){ for(var k=0;k<filterList.length;k++){ if(filterList[k].type===sv.type&&(filterList[k].value||'')===(sv.value||'')){fi=k;break} } }
+    filterIdx=fi; filter=filterList[fi]||filter;
     loaded=true;loadFailed=stations.length===0;
     buildDial();winW=dial.clientWidth||winW;
     var fst=stations.filter(function(x){return x.f})[0];
