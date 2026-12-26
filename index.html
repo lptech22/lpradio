@@ -11,8 +11,51 @@
 <meta name="apple-mobile-web-app-title" content="LP Radio">
 <title>Radio FM Internet</title>
 <link rel="stylesheet" href="/style.css">
+<style>
+/* ---------- Tombol refresh (pojok kiri atas) ---------- */
+.refresh-bulat {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 16px;
+  z-index: 50;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(201,162,74,.45);
+  background: rgba(44,26,15,.85);
+  color: #ffc47a;
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .15s ease, background .2s ease;
+}
+.refresh-bulat:active { transform: scale(.92); }
+.refresh-bulat .ico { display: inline-block; }
+.refresh-bulat.spinning .ico {
+  animation: rfm-spin .8s cubic-bezier(.4,0,.2,1);
+}
+@keyframes rfm-spin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ---------- Hint Link Direct ---------- */
+.hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #c9a24a;
+  opacity: .85;
+}
+</style>
 </head>
 <body>
+<button class="refresh-bulat" id="refreshBtn" type="button" aria-label="Muat ulang stasiun" title="Muat ulang stasiun"><span class="ico">↻</span></button>
 <button class="tambah-bulat" id="tambahBtn" type="button" aria-label="Tambah saluran" title="Tambah saluran">+</button>
 <div class="wrap">
   <h1>Radio FM Internet<small>Stasiun Indonesia</small></h1>
@@ -105,6 +148,7 @@
       <label class="tfield">Kota <input type="text" id="aKota" maxlength="60"></label>
       <label class="tfield">Frekuensi (87,5 sampai 108, boleh kosong) <input type="text" id="aFrek" inputmode="decimal" placeholder="contoh 99,5"></label>
       <label class="tfield">URL stream (https://) <input type="url" id="aUrl" placeholder="https://..." required></label>
+      <small class="hint">Link Direct: tempel link langsung ke stream audio (contoh: https://domain.com/stream.mp3), bukan link halaman website.</small>
     </div>
     <div id="aTurnstile" class="tform"></div>
     <div class="trow"><button type="submit" class="tact" id="aKirim">Tambah</button><button type="button" class="tact ghost" id="aBatal">Batal</button></div>
@@ -941,6 +985,17 @@ function outsideCard(modal,e){
   return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
 }
 
+/* ---------- Tombol refresh: muat ulang stasiun dengan animasi ---------- */
+$('refreshBtn').addEventListener('click', function(){
+  var b = this;
+  if(!loaded && !loadFailed) return; /* sedang memuat, abaikan klik ganda */
+  b.classList.remove('spinning');
+  void b.offsetWidth; /* paksa reflow agar animasi bisa diulang */
+  b.classList.add('spinning');
+  setTimeout(function(){ b.classList.remove('spinning'); }, 800);
+  init();
+  showToast('Memuat ulang stasiun');
+});
 
 ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
 document.addEventListener('wheel',function(e){if(e.ctrlKey) e.preventDefault()},{passive:false});
